@@ -11,6 +11,7 @@ import javafx.scene.control.ButtonType;
 import javafx.scene.control.Label;
 import javafx.scene.control.ProgressBar;
 import javafx.scene.control.TextArea;
+import javafx.scene.control.TitledPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
@@ -77,6 +78,7 @@ public class Main extends Application {
             new Button("🗑  LIMPAR");
 
     private Label folderLabel;
+    private TitledPane detailsPane;
 
     // =========================================================
     // CONTROLE
@@ -132,11 +134,11 @@ public class Main extends Application {
 
         stage.setTitle("🚀 Robô de Hinos");
 
-        stage.setWidth(950);
-        stage.setHeight(780);
+        stage.setWidth(1040);
+        stage.setHeight(800);
 
-        stage.setMinWidth(820);
-        stage.setMinHeight(650);
+        stage.setMinWidth(900);
+        stage.setMinHeight(680);
 
         // =====================================================
         // CABEÇALHO
@@ -146,26 +148,30 @@ public class Main extends Application {
                 new Label("🚀");
 
         rocket.setStyle(
-                "-fx-font-size: 58px;"
+                "-fx-font-size: 38px;" +
+                "-fx-text-fill: #111827;" +
+                "-fx-background-color: #f59e0b;" +
+                "-fx-background-radius: 16px;" +
+                "-fx-padding: 10px 16px;"
         );
 
         Label title =
                 new Label("ROBÔ DE HINOS");
 
         title.setStyle(
-                "-fx-font-size: 30px;" +
+                "-fx-font-size: 28px;" +
                 "-fx-font-weight: bold;" +
                 "-fx-text-fill: white;"
         );
 
         Label subtitle =
                 new Label(
-                        "YouTube → MP3  •  Músicas • Playlists • Fila de downloads"
+                        "Músicas e playlists organizadas automaticamente por artista"
                 );
 
         subtitle.setStyle(
-                "-fx-font-size: 14px;" +
-                "-fx-text-fill: #cbd5ff;"
+                "-fx-font-size: 13px;" +
+                "-fx-text-fill: #cbd5e1;"
         );
 
         VBox titleText =
@@ -196,7 +202,7 @@ public class Main extends Application {
 
         Label linksTitle =
                 new Label(
-                        "📡 LINKS DO YOUTUBE"
+                        "ADICIONE MÚSICAS OU PLAYLISTS"
                 );
 
         linksTitle.setStyle(
@@ -206,24 +212,22 @@ public class Main extends Application {
         );
 
         links.setPromptText(
-                "Cole aqui os links do YouTube...\n\n" +
-                "Vídeo:\n" +
-                "https://www.youtube.com/watch?v=xxxxx\n\n" +
-                "Playlist:\n" +
-                "https://www.youtube.com/playlist?list=xxxxx"
+                "Cole um link por linha. O Robô identifica automaticamente:\n\n" +
+                "Música individual: baixa somente aquela música.\n" +
+                "Playlist: baixa todas as músicas da playlist."
         );
 
-        links.setPrefRowCount(6);
+        links.setPrefRowCount(4);
         links.setWrapText(true);
 
         links.setStyle(
                 "-fx-font-size: 14px;" +
-                "-fx-control-inner-background: white;" +
-                "-fx-background-color: white;" +
-                "-fx-border-color: #c7d2fe;" +
-                "-fx-border-width: 1.5px;" +
-                "-fx-border-radius: 10px;" +
-                "-fx-background-radius: 10px;"
+                "-fx-control-inner-background: #f8fafc;" +
+                "-fx-background-color: #f8fafc;" +
+                "-fx-border-color: #dbe4f0;" +
+                "-fx-border-width: 1px;" +
+                "-fx-border-radius: 12px;" +
+                "-fx-background-radius: 12px;"
         );
 
         // =====================================================
@@ -276,9 +280,10 @@ public class Main extends Application {
                         outputDir.toAbsolutePath()
                 );
 
+        folderLabel.setWrapText(true);
         folderLabel.setStyle(
-                "-fx-font-size: 13px;" +
-                "-fx-text-fill: #334155;"
+                "-fx-font-size: 12px;" +
+                "-fx-text-fill: #475569;"
         );
 
         Button chooseFolder =
@@ -316,10 +321,18 @@ public class Main extends Application {
 
         VBox folderBox =
                 new VBox(
-                        7,
+                        9,
                         folderLabel,
                         folderButtons
                 );
+
+        folderBox.setPadding(new Insets(13));
+        folderBox.setStyle(
+                "-fx-background-color: #f8fafc;" +
+                "-fx-background-radius: 12px;" +
+                "-fx-border-color: #e2e8f0;" +
+                "-fx-border-radius: 12px;"
+        );
 
         // =====================================================
         // FILA
@@ -342,11 +355,12 @@ public class Main extends Application {
         downloadButton.setPrefHeight(52);
 
         downloadButton.setStyle(
-                "-fx-background-color: linear-gradient(to right, #f97316, #f59e0b);" +
+                "-fx-background-color: linear-gradient(to right, #ea580c, #f59e0b);" +
                 "-fx-text-fill: white;" +
-                "-fx-font-size: 17px;" +
+                "-fx-font-size: 16px;" +
                 "-fx-font-weight: bold;" +
                 "-fx-background-radius: 12px;" +
+                "-fx-padding: 12px 18px;" +
                 "-fx-cursor: hand;"
         );
 
@@ -436,10 +450,10 @@ public class Main extends Application {
                 Double.MAX_VALUE
         );
 
-        progress.setPrefHeight(25);
+        progress.setPrefHeight(18);
 
         progress.setStyle(
-                "-fx-accent: #f97316;"
+                "-fx-accent: #ea580c;"
         );
 
         // =====================================================
@@ -480,6 +494,16 @@ public class Main extends Application {
                 Priority.ALWAYS
         );
 
+        detailsPane = new TitledPane("Detalhes técnicos e mensagens", log);
+        detailsPane.setExpanded(false);
+        detailsPane.setAnimated(true);
+        detailsPane.setCollapsible(true);
+        detailsPane.setMaxWidth(Double.MAX_VALUE);
+        detailsPane.setStyle(
+                "-fx-font-size: 12px;" +
+                "-fx-text-fill: #64748b;"
+        );
+
         // =====================================================
         // CARD
         // =====================================================
@@ -496,17 +520,19 @@ public class Main extends Application {
                         progressInfo,
                         progress,
                         status,
-                        logTitle,
-                        log
+                        detailsPane
                 );
 
         card.setPadding(
-                new Insets(22)
+                new Insets(25)
         );
 
         card.setStyle(
-                "-fx-background-color: rgba(255,255,255,0.97);" +
-                "-fx-background-radius: 18px;"
+                "-fx-background-color: #ffffff;" +
+                "-fx-background-radius: 20px;" +
+                "-fx-border-color: rgba(148,163,184,0.22);" +
+                "-fx-border-radius: 20px;" +
+                "-fx-effect: dropshadow(gaussian, rgba(2,6,23,0.22), 24, 0.12, 0, 8);"
         );
 
         // =====================================================
@@ -521,11 +547,11 @@ public class Main extends Application {
                 );
 
         root.setPadding(
-                new Insets(25)
+                new Insets(28)
         );
 
         root.setStyle(
-                "-fx-background-color: linear-gradient(to bottom right, #0f172a, #1e1b4b, #312e81);"
+                "-fx-background-color: linear-gradient(to bottom right, #0b1224, #111c3a, #1b2b55);"
         );
 
         VBox.setVgrow(
@@ -540,8 +566,8 @@ public class Main extends Application {
         Scene scene =
                 new Scene(
                         root,
-                        950,
-                        780
+                        1040,
+                        800
                 );
 
         stage.setScene(scene);
@@ -629,40 +655,44 @@ public class Main extends Application {
     private String buttonBlue() {
 
         return
-                "-fx-background-color: #2563eb;" +
+                "-fx-background-color: #1d4ed8;" +
                 "-fx-text-fill: white;" +
                 "-fx-font-weight: bold;" +
-                "-fx-background-radius: 9px;" +
+                "-fx-padding: 10px 16px;" +
+                "-fx-background-radius: 10px;" +
                 "-fx-cursor: hand;";
     }
 
     private String buttonPurple() {
 
         return
-                "-fx-background-color: #7c3aed;" +
+                "-fx-background-color: #475569;" +
                 "-fx-text-fill: white;" +
                 "-fx-font-weight: bold;" +
-                "-fx-background-radius: 9px;" +
+                "-fx-padding: 10px 16px;" +
+                "-fx-background-radius: 10px;" +
                 "-fx-cursor: hand;";
     }
 
     private String buttonGray() {
 
         return
-                "-fx-background-color: #64748b;" +
-                "-fx-text-fill: white;" +
+                "-fx-background-color: #e2e8f0;" +
+                "-fx-text-fill: #334155;" +
                 "-fx-font-weight: bold;" +
-                "-fx-background-radius: 9px;" +
+                "-fx-padding: 10px 16px;" +
+                "-fx-background-radius: 10px;" +
                 "-fx-cursor: hand;";
     }
 
     private String buttonLight() {
 
         return
-                "-fx-background-color: #e0e7ff;" +
-                "-fx-text-fill: #312e81;" +
+                "-fx-background-color: #eef2ff;" +
+                "-fx-text-fill: #1e3a8a;" +
                 "-fx-font-weight: bold;" +
-                "-fx-background-radius: 9px;" +
+                "-fx-padding: 9px 14px;" +
+                "-fx-background-radius: 10px;" +
                 "-fx-cursor: hand;";
     }
 
@@ -1035,6 +1065,30 @@ public class Main extends Application {
     }
 
     // =========================================================
+    // IDENTIFICAR LINK DE PLAYLIST
+    // =========================================================
+
+    private boolean isPlaylistLink(String url) {
+
+        if (url == null || url.isBlank()) {
+            return false;
+        }
+
+        String normalized = url.trim().toLowerCase(Locale.ROOT);
+
+        boolean hasListParameter =
+                Pattern.compile("[?&]list=").matcher(normalized).find();
+
+        boolean isIndividualVideo =
+                normalized.contains("watch?v=") ||
+                normalized.contains("youtu.be/") ||
+                normalized.contains("/shorts/") ||
+                normalized.contains("/live/");
+
+        return hasListParameter && !isIndividualVideo;
+    }
+
+    // =========================================================
     // YT-DLP
     // =========================================================
 
@@ -1084,16 +1138,25 @@ public class Main extends Application {
         );
 
         cmd.add("--newline");
+        cmd.add("--encoding");
+        cmd.add("utf-8");
 
         // Diagnóstico: mostra detalhes quando o YouTube ou o formato falhar.
         cmd.add("--verbose");
 
         // =====================================================
-        // BAIXAR SOMENTE O VÍDEO INFORMADO
-        // Ignora playlists associadas ao link individual.
+        // IDENTIFICAR LINK INDIVIDUAL OU PLAYLIST
+        // /playlist?list=... baixa a playlist completa.
+        // /watch?v=... baixa somente o vídeo, mesmo com list=RD.
         // =====================================================
 
-        cmd.add("--no-playlist");
+        if (isPlaylistLink(url)) {
+            cmd.add("--yes-playlist");
+            append("📚 Link de playlist identificado: baixando todas as faixas.");
+        } else {
+            cmd.add("--no-playlist");
+            append("🎵 Link individual identificado: baixando somente esta música.");
+        }
 
         // =====================================================
         // ÁUDIO
@@ -1290,6 +1353,15 @@ public class Main extends Application {
         // Não descarta mensagens: erros e avisos do yt-dlp são essenciais
         // para identificar por que um link específico falhou.
         append(line);
+
+        String upperLine = line.toUpperCase(Locale.ROOT);
+        if (upperLine.contains("ERROR:") || upperLine.contains("ERRO:")) {
+            Platform.runLater(() -> {
+                if (detailsPane != null) {
+                    detailsPane.setExpanded(true);
+                }
+            });
+        }
     }
 
     // =========================================================
