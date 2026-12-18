@@ -1314,15 +1314,16 @@ public class Main extends Application {
 
         if (videoDownloadMode) {
 
-            // Seleciona vídeo MP4 e áudio M4A quando disponíveis.
-            // O FFmpeg combina os fluxos em um único arquivo MP4.
+            // O player JavaFX precisa de vídeo H.264/AVC e áudio AAC.
+            // Filtramos os codecs na origem para evitar MP4 com VP9, AV1 ou Opus,
+            // que podem tocar apenas o áudio ou não exibir imagem no player.
             cmd.add("-f");
-            cmd.add("bv*[ext=mp4]+ba[ext=m4a]/b[ext=mp4]/bv*+ba/b");
+            cmd.add("bv*[vcodec^=avc1]+ba[acodec^=mp4a]/b[vcodec^=avc1][acodec^=mp4a]");
 
             cmd.add("--merge-output-format");
             cmd.add("mp4");
 
-            append("🎬 Modo vídeo: salvando em MP4.");
+            append("🎬 Modo vídeo: priorizando MP4 compatível com o player (H.264 + AAC).");
 
         } else {
 
@@ -2120,12 +2121,7 @@ public class Main extends Application {
                 name.endsWith(".aiff");
     }
 
-    private boolean isVideoFile(Path file) {
-        String name = file.getFileName().toString().toLowerCase(Locale.ROOT);
-        return name.endsWith(".mp4");
-    }
-
-    private void playSelectedMedia() {
+    private     private void playSelectedMedia() {
 
         Path selected = libraryList.getSelectionModel().getSelectedItem();
 
@@ -2147,14 +2143,13 @@ public class Main extends Application {
                 mediaPlayer = null;
             }
 
+            boolean video = isVideoFile(selected);
+
             Media media = new Media(selected.toUri().toString());
             MediaPlayer newPlayer = new MediaPlayer(media);
             mediaPlayer = newPlayer;
             mediaView.setMediaPlayer(newPlayer);
 
-            boolean video = isVideoFile(selected);
-
-            // MP3 usa um painel compacto; a área maior fica reservada para vídeo.
             mediaView.setVisible(video);
             videoPlaceholder.setVisible(!video);
             videoPlaceholder.setText(
@@ -2168,19 +2163,64 @@ public class Main extends Application {
             videoStage.setMaxHeight(video ? 210 : 72);
 
             nowPlayingLabel.setText(
-                    "▶ " + selected.getFileName() +
+                    (video ? "🎬 " : "♫ ") + selected.getFileName() +
                     "  •  " + selected.getParent().getFileName()
             );
 
             seekSlider.setValue(0);
             seekSlider.setDisable(true);
             playerTimeLabel.setText("00:00 / 00:00");
-            playerPlayButton.setText("⏸  PAUSAR");
+            playerPlayButton.setText("⌛  CARREGANDO");
 
             newPlayer.setVolume(volumeSlider.getValue() / 100.0);
 
+            // Os dois eventos são observados: falha ao analisar o arquivo
+            // e falha ocorrida durante a inicialização/reprodução.
+            boolean[] errorAlreadyShown = { false };
+
+            Runnable handleMediaError = () -> {
+                if (errorAlreadyShown[0]) {
+                    return;
+                }
+                errorAlreadyShown[0] = true;
+
+                Throwable failure = newPlayer.getError() != null
+                        ? newPlayer.getError()
+                        : media.getError();
+
+                String message = failure == null || failure.getMessage() == null
+                        ? "Formato ou codec não compatível com o player."
+                        : failure.getMessage();
+
+                append("❌ Erro ao reproduzir " + selected.getFileName() + ": " + message);
+
+                Platform.runLater(() -> {
+                    if (video) {
+                        mediaView.setVisible(false);
+                        videoPlaceholder.setText(
+                                "NÃO FOI POSSÍVEL EXIBIR ESTE VÍDEO\n" +
+                                "O arquivo pode usar um codec incompatível."
+                        );
+                        videoPlaceholder.setVisible(true);
+                    }
+
+                    playerPlayButton.setText("▶  REPRODUZIR");
+
+                    alert(
+                            "Não foi possível reproduzir este arquivo.\n\n" +
+                            "Para vídeos, o JAVATUBE precisa de MP4 com vídeo H.264/AVC " +
+                            "e áudio AAC. Baixe novamente o vídeo após atualizar o programa.\n\n" +
+                            message
+                    );
+                });
+            };
+
+            media.setOnError(handleMediaError);
+            newPlayer.setOnError(handleMediaError);
+
             newPlayer.setOnReady(() -> {
                 Duration total = newPlayer.getTotalDuration();
+
                 seekSlider.setMax(
                         total == null || total.isUnknown()
                                 ? 0
@@ -2190,8 +2230,38 @@ public class Main extends Application {
                 playerTimeLabel.setText(
                         formatMediaTime(Duration.ZERO) + " / " + formatMediaTime(total)
                 );
+
+                // Em READY, o JavaFX já deve conhecer a resolução da mídia.
+                // Dimensões zeradas indicam que não foi reconhecida uma trilha
+                // de vídeo utilizável, mesmo que o áudio esteja disponível.
+                if (video) {
+                    int width = media.getWidth();
+                    int height = media.getHeight();
+
+                    if (width <= 0 || height <= 0) {
+                        mediaView.setVisible(false);
+                        videoPlaceholder.setText(
+                                "VÍDEO NÃO RECONHECIDO PELO PLAYER\n" +
+                                "Baixe novamente em MP4 H.264 + AAC."
+                        );
+                        videoPlaceholder.setVisible(true);
+                        append(
+                                "⚠ O MP4 não apresentou uma trilha de vídeo reconhecida. " +
+                                "Resolução informada pelo JavaFX: " + width + "x" + height + "."
+                        );
+                    } else {
+                        mediaView.setVisible(true);
+                        videoPlaceholder.setVisible(false);
+                        append("🎬 Vídeo carregado no player: " + width + "x" + height + ".");
+                    }
+                }
+
                 newPlayer.play();
             });
+
+            newPlayer.setOnPlaying(() -> playerPlayButton.setText("⏸  PAUSAR"));
+            newPlayer.setOnPaused(() -> playerPlayButton.setText("▶  CONTINUAR"));
+            newPlayer.setOnStopped(() -> playerPlayButton.setText("▶  REPRODUZIR"));
 
             newPlayer.currentTimeProperty().addListener((obs, oldTime, newTime) -> {
                 Duration total = newPlayer.getTotalDuration();
@@ -2205,23 +2275,29 @@ public class Main extends Application {
 
             newPlayer.setOnEndOfMedia(this::playNextMedia);
 
-            newPlayer.setOnError(() -> {
-                String message = newPlayer.getError() == null
-                        ? "Formato ou codec não compatível."
-                        : newPlayer.getError().getMessage();
-
-                append("❌ Erro ao reproduzir " + selected.getFileName() + ": " + message);
-                alert(
-                        "Não foi possível reproduzir este arquivo.\n\n" +
-                        "Verifique se ele usa um formato compatível com o player.\n" +
-                        message
-                );
-                playerPlayButton.setText("▶  REPRODUZIR");
-            });
-
         } catch (Exception ex) {
             append("❌ Falha ao abrir mídia: " + ex.getMessage());
+
+            if (isVideoFile(selected)) {
+                mediaView.setVisible(false);
+                videoPlaceholder.setText(
+                        "FORMATO DE VÍDEO NÃO COMPATÍVEL\n" +
+                        "Baixe novamente em MP4 H.264 + AAC."
+                );
+                videoPlaceholder.setVisible(true);
+            }
+
+            playerPlayButton.setText("▶  REPRODUZIR");
+
             alert(
+                    "Não foi possível abrir o arquivo selecionado.\n\n" +
+                    "Para vídeos, use MP4 com vídeo H.264/AVC e áudio AAC.\n\n" +
+                    ex.getMessage()
+            );
+        }
+    }
+
+       alert(
                     "Não foi possível abrir o arquivo selecionado.\n\n" +
                     ex.getMessage()
             );
