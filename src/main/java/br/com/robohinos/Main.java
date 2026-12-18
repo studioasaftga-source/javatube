@@ -658,13 +658,14 @@ public class Main extends Application {
 
         // Mantém todo o conteúdo acessível em telas menores.
         // Se a altura disponível for insuficiente, a tela terá rolagem vertical.
-        root.setMinHeight(Region.USE_PREF_SIZE);
+        // Permite que a interface se ajuste à área visível sem forçar rolagem.
+        root.setMinHeight(0);
 
         ScrollPane scrollPane = new ScrollPane(root);
         scrollPane.setFitToWidth(true);
         scrollPane.setFitToHeight(true);
         scrollPane.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
-        scrollPane.setVbarPolicy(ScrollPane.ScrollBarPolicy.AS_NEEDED);
+        scrollPane.setVbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
         scrollPane.setPannable(true);
         scrollPane.setStyle(
                 "-fx-background: transparent;" +
@@ -1859,7 +1860,7 @@ public class Main extends Application {
         );
 
         Label description = new Label(
-                "Arquivos de áudio e vídeo encontrados na pasta de destino."
+                "Selecione uma música ou vídeo. Dê dois cliques para reproduzir."
         );
         description.setStyle("-fx-text-fill: #64748b; -fx-font-size: 12px;");
 
@@ -1869,10 +1870,10 @@ public class Main extends Application {
         );
 
         libraryList.setPlaceholder(
-                new Label("Nenhum MP3 ou MP4 encontrado. Baixe um arquivo ou atualize a biblioteca.")
+                new Label("Nenhum MP3 ou MP4 encontrado na pasta de destino.")
         );
-        libraryList.setPrefHeight(220);
-        libraryList.setMinHeight(150);
+        libraryList.setPrefHeight(300);
+        libraryList.setMinHeight(170);
         libraryList.setStyle(
                 "-fx-background-color: #f8fafc;" +
                 "-fx-control-inner-background: #f8fafc;" +
@@ -1899,8 +1900,8 @@ public class Main extends Application {
                 String icon = isVideoFile(item) ? "🎬" : "♫";
                 setText(icon + "  " + item.getFileName() + "\n" + artistFolder);
                 setWrapText(true);
-                setPrefHeight(54);
-                setStyle("-fx-padding: 6px 10px;");
+                setPrefHeight(48);
+                setStyle("-fx-padding: 5px 8px;");
             }
         });
 
@@ -1918,26 +1919,40 @@ public class Main extends Application {
         openLibraryFolderButton.setStyle(buttonLight());
         openLibraryFolderButton.setOnAction(event -> openOutputFolder());
 
-        HBox libraryActions = new HBox(10, refreshButton, openLibraryFolderButton);
+        HBox libraryActions = new HBox(8, refreshButton, openLibraryFolderButton);
         libraryActions.setAlignment(Pos.CENTER_LEFT);
+
+        VBox libraryPanel = new VBox(
+                8,
+                libraryCountLabel,
+                libraryList,
+                libraryActions
+        );
+        libraryPanel.setMinWidth(270);
+        libraryPanel.setPrefWidth(410);
+        VBox.setVgrow(libraryList, Priority.ALWAYS);
+        HBox.setHgrow(libraryPanel, Priority.ALWAYS);
 
         videoViewPlaceholderSetup();
 
         videoStage = new StackPane(mediaView, videoPlaceholder);
-        videoStage.setMinHeight(160);
-        videoStage.setPrefHeight(300);
+        videoStage.setMinHeight(72);
+        videoStage.setPrefHeight(72);
+        videoStage.setMaxHeight(210);
         videoStage.setStyle(
                 "-fx-background-color: #0f172a;" +
-                "-fx-background-radius: 14px;"
+                "-fx-background-radius: 12px;"
         );
 
         mediaView.setPreserveRatio(true);
-        mediaView.fitWidthProperty().bind(videoStage.widthProperty().subtract(24));
-        mediaView.fitHeightProperty().bind(videoStage.heightProperty().subtract(24));
+        mediaView.fitWidthProperty().bind(videoStage.widthProperty().subtract(20));
+        mediaView.fitHeightProperty().bind(videoStage.heightProperty().subtract(20));
         mediaView.setVisible(false);
 
+        nowPlayingLabel.setWrapText(true);
+        nowPlayingLabel.setMaxHeight(42);
         nowPlayingLabel.setStyle(
-                "-fx-font-size: 14px;" +
+                "-fx-font-size: 13px;" +
                 "-fx-font-weight: bold;" +
                 "-fx-text-fill: #172554;"
         );
@@ -1952,7 +1967,7 @@ public class Main extends Application {
         seekSlider.setStyle("-fx-accent: #ea580c;");
         seekSlider.setOnMouseReleased(event -> seekToSelectedPosition());
 
-        volumeSlider.setPrefWidth(105);
+        volumeSlider.setPrefWidth(100);
         volumeSlider.setMinWidth(75);
         volumeSlider.setStyle("-fx-accent: #2563eb;");
         volumeSlider.valueProperty().addListener((obs, oldValue, newValue) -> {
@@ -1974,16 +1989,17 @@ public class Main extends Application {
         playerNextButton.setOnAction(event -> playNextMedia());
 
         HBox playbackButtons = new HBox(
-                8,
+                6,
                 playerPreviousButton,
                 playerPlayButton,
                 playerStopButton,
                 playerNextButton
         );
-        playbackButtons.setAlignment(Pos.CENTER_LEFT);
+        playbackButtons.setAlignment(Pos.CENTER);
+        playbackButtons.setSpacing(6);
 
         HBox timeline = new HBox(
-                10,
+                8,
                 seekSlider,
                 playerTimeLabel
         );
@@ -1995,34 +2011,42 @@ public class Main extends Application {
                 new Label("🔊 Volume"),
                 volumeSlider
         );
-        volumeRow.setAlignment(Pos.CENTER_LEFT);
+        volumeRow.setAlignment(Pos.CENTER);
 
         VBox playerBox = new VBox(
-                10,
+                8,
                 videoStage,
                 nowPlayingLabel,
                 playbackButtons,
                 timeline,
                 volumeRow
         );
-        playerBox.setPadding(new Insets(14));
+        playerBox.setMinWidth(320);
+        playerBox.setPrefWidth(470);
+        playerBox.setPadding(new Insets(12));
         playerBox.setStyle(
                 "-fx-background-color: #f8fafc;" +
                 "-fx-background-radius: 14px;" +
                 "-fx-border-color: #e2e8f0;" +
                 "-fx-border-radius: 14px;"
         );
+        HBox.setHgrow(playerBox, Priority.ALWAYS);
 
-        VBox card = new VBox(
+        HBox libraryContent = new HBox(
                 12,
-                title,
-                description,
-                libraryCountLabel,
-                libraryList,
-                libraryActions,
+                libraryPanel,
                 playerBox
         );
-        card.setPadding(new Insets(22));
+        libraryContent.setAlignment(Pos.TOP_LEFT);
+        VBox.setVgrow(libraryContent, Priority.ALWAYS);
+
+        VBox card = new VBox(
+                9,
+                title,
+                description,
+                libraryContent
+        );
+        card.setPadding(new Insets(16));
         card.setStyle(
                 "-fx-background-color: #ffffff;" +
                 "-fx-background-radius: 20px;" +
@@ -2046,6 +2070,7 @@ public class Main extends Application {
                 "-fx-alignment: center;"
         );
         videoPlaceholder.setWrapText(true);
+        videoPlaceholder.setMaxWidth(Double.MAX_VALUE);
     }
 
     private void refreshLibrary() {
@@ -2128,13 +2153,19 @@ public class Main extends Application {
             mediaView.setMediaPlayer(newPlayer);
 
             boolean video = isVideoFile(selected);
+
+            // MP3 usa um painel compacto; a área maior fica reservada para vídeo.
             mediaView.setVisible(video);
             videoPlaceholder.setVisible(!video);
             videoPlaceholder.setText(
                     video
                             ? ""
-                            : "♫\nREPRODUZINDO ÁUDIO"
+                            : "♫  REPRODUZINDO ÁUDIO"
             );
+
+            videoStage.setMinHeight(video ? 170 : 72);
+            videoStage.setPrefHeight(video ? 190 : 72);
+            videoStage.setMaxHeight(video ? 210 : 72);
 
             nowPlayingLabel.setText(
                     "▶ " + selected.getFileName() +
