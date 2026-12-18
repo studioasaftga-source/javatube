@@ -132,7 +132,7 @@ public class Main extends Application {
     @Override
     public void start(Stage stage) {
 
-        stage.setTitle("🚀 Robô de Hinos");
+        stage.setTitle("JAVATUBE");
 
         stage.setWidth(1040);
         stage.setHeight(800);
@@ -156,7 +156,7 @@ public class Main extends Application {
         );
 
         Label title =
-                new Label("ROBÔ DE HINOS");
+                new Label("JAVATUBE");
 
         title.setStyle(
                 "-fx-font-size: 28px;" +
@@ -575,7 +575,7 @@ public class Main extends Application {
         stage.show();
 
         append(
-                "🚀 Robô de Hinos pronto para decolar."
+                "🚀 JAVATUBE pronto para decolar."
         );
 
         append(
