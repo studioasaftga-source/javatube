@@ -1314,16 +1314,22 @@ public class Main extends Application {
 
         if (videoDownloadMode) {
 
-            // O player JavaFX precisa de vídeo H.264/AVC e áudio AAC.
-            // Filtramos os codecs na origem para evitar MP4 com VP9, AV1 ou Opus,
-            // que podem tocar apenas o áudio ou não exibir imagem no player.
+            // Baixa vídeo e áudio separadamente para garantir uma conversão real.
+            // O MKV intermediário obriga o yt-dlp a executar o VideoConvertor.
+            // O resultado final será MP4 H.264 8-bit yuv420p + AAC.
             cmd.add("-f");
-            cmd.add("bv*[vcodec^=avc1]+ba[acodec^=mp4a]/b[vcodec^=avc1][acodec^=mp4a]");
+            cmd.add("bv+ba");
 
             cmd.add("--merge-output-format");
+            cmd.add("mkv");
+
+            cmd.add("--recode-video");
             cmd.add("mp4");
 
-            append("🎬 Modo vídeo: priorizando MP4 compatível com o player (H.264 + AAC).");
+            cmd.add("--postprocessor-args");
+            cmd.add("VideoConvertor:-c:v libx264 -profile:v baseline -level:v 4.0 -pix_fmt yuv420p -preset veryfast -crf 23 -c:a aac -b:a 192k -movflags +faststart");
+
+            append("🎬 Modo vídeo: convertendo para MP4 H.264/AAC compatível com o player.");
 
         } else {
 
@@ -2155,11 +2161,12 @@ public class Main extends Application {
             mediaPlayer = newPlayer;
             mediaView.setMediaPlayer(newPlayer);
 
+            // Mantém o MediaView ativo durante o carregamento do vídeo.
             mediaView.setVisible(video);
-            videoPlaceholder.setVisible(!video);
+            videoPlaceholder.setVisible(video);
             videoPlaceholder.setText(
                     video
-                            ? ""
+                            ? "CARREGANDO VÍDEO..."
                             : "♫  REPRODUZINDO ÁUDIO"
             );
 
@@ -2223,6 +2230,26 @@ public class Main extends Application {
             media.setOnError(handleMediaError);
             newPlayer.setOnError(handleMediaError);
 
+            // As dimensões podem ser notificadas depois da criação do MediaPlayer.
+            // Zero significa "ainda desconhecido" e não deve esconder o MediaView.
+            Runnable updateVideoView = () -> {
+                if (!video) {
+                    return;
+                }
+
+                int width = media.getWidth();
+                int height = media.getHeight();
+
+                if (width > 0 && height > 0) {
+                    mediaView.setVisible(true);
+                    videoPlaceholder.setVisible(false);
+                    append("🎬 Vídeo reconhecido pelo JavaFX: " + width + "x" + height + ".");
+                }
+            };
+
+            media.widthProperty().addListener((obs, oldWidth, newWidth) -> updateVideoView.run());
+            media.heightProperty().addListener((obs, oldHeight, newHeight) -> updateVideoView.run());
+
             newPlayer.setOnReady(() -> {
                 Duration total = newPlayer.getTotalDuration();
 
@@ -2236,29 +2263,14 @@ public class Main extends Application {
                         formatMediaTime(Duration.ZERO) + " / " + formatMediaTime(total)
                 );
 
-                // Em READY, o JavaFX já deve conhecer a resolução da mídia.
-                // Dimensões zeradas indicam que não foi reconhecida uma trilha
-                // de vídeo utilizável, mesmo que o áudio esteja disponível.
                 if (video) {
-                    int width = media.getWidth();
-                    int height = media.getHeight();
-
-                    if (width <= 0 || height <= 0) {
-                        mediaView.setVisible(false);
-                        videoPlaceholder.setText(
-                                "VÍDEO NÃO RECONHECIDO PELO PLAYER\n" +
-                                "Baixe novamente em MP4 H.264 + AAC."
-                        );
-                        videoPlaceholder.setVisible(true);
-                        append(
-                                "⚠ O MP4 não apresentou uma trilha de vídeo reconhecida. " +
-                                "Resolução informada pelo JavaFX: " + width + "x" + height + "."
-                        );
-                    } else {
-                        mediaView.setVisible(true);
-                        videoPlaceholder.setVisible(false);
-                        append("🎬 Vídeo carregado no player: " + width + "x" + height + ".");
-                    }
+                    append(
+                            "🎞 Player pronto. Faixas detectadas: " +
+                            media.getTracks().size() +
+                            "; resolução atual: " +
+                            media.getWidth() + "x" + media.getHeight() + "."
+                    );
+                    updateVideoView.run();
                 }
 
                 newPlayer.play();
