@@ -1,0 +1,1 @@
+Coloque aqui yt-dlp.exe, ffmpeg.exe e ffprobe.exe se preferir não instalar no PATH.

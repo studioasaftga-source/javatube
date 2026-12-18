@@ -1,0 +1,32 @@
+﻿# Arquivos de compilação
+/target/
+*.class
+*.jar
+
+# Ferramentas externas
+*.exe
+*.dll
+*.zip
+
+# Arquivos de áudio e vídeo
+*.mp3
+*.webm
+*.m4a
+*.mp4
+
+# Arquivos temporários
+*.log
+*.tmp
+
+# Configurações privadas
+.env
+.env.*
+cookies.txt
+
+# Configurações locais
+.idea/
+.vscode/
+
+# Backups antigos
+*.bak
+*.bak-*
