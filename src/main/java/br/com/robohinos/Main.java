@@ -1879,6 +1879,7 @@ public class Main extends Application {
         description.setStyle("-fx-text-fill: #64748b; -fx-font-size: 12px;");
 
         libraryCountLabel.setStyle(
+                "-fx-font-size: 12px;" +
                 "-fx-font-weight: bold;" +
                 "-fx-text-fill: #334155;"
         );
@@ -1892,8 +1893,8 @@ public class Main extends Application {
                 "-fx-background-color: #f8fafc;" +
                 "-fx-control-inner-background: #f8fafc;" +
                 "-fx-border-color: #dbe4f0;" +
-                "-fx-border-radius: 10px;" +
-                "-fx-background-radius: 10px;"
+                "-fx-border-radius: 11px;" +
+                "-fx-background-radius: 11px;"
         );
 
         libraryList.setCellFactory(list -> new ListCell<>() {
@@ -1912,7 +1913,7 @@ public class Main extends Application {
                         : item.getParent().getFileName().toString();
 
                 String icon = isVideoFile(item) ? "🎬" : "♫";
-                setText(icon + "  " + item.getFileName() + "\n" + artistFolder);
+                setText(icon + "  " + item.getFileName() + "\\n" + artistFolder);
                 setWrapText(true);
                 setPrefHeight(48);
                 setStyle("-fx-padding: 5px 8px;");
@@ -1947,41 +1948,72 @@ public class Main extends Application {
         VBox.setVgrow(libraryList, Priority.ALWAYS);
         HBox.setHgrow(libraryPanel, Priority.ALWAYS);
 
+        // PLAYER — cabeçalho compacto e área de reprodução em destaque.
+        Label playerHeading = new Label("PLAYER INTEGRADO");
+        playerHeading.setStyle(
+                "-fx-font-size: 11px;" +
+                "-fx-font-weight: bold;" +
+                "-fx-text-fill: #64748b;"
+        );
+
+        Label playerFormat = new Label("MP3  /  MP4");
+        playerFormat.setStyle(
+                "-fx-font-size: 10px;" +
+                "-fx-font-weight: bold;" +
+                "-fx-text-fill: #1d4ed8;" +
+                "-fx-background-color: #eaf1ff;" +
+                "-fx-background-radius: 20px;" +
+                "-fx-padding: 4px 9px;"
+        );
+
+        HBox playerHeader = new HBox(playerHeading, playerFormat);
+        playerHeader.setAlignment(Pos.CENTER_LEFT);
+        playerHeader.setSpacing(8);
+        HBox.setHgrow(playerHeading, Priority.ALWAYS);
+
         videoViewPlaceholderSetup();
 
         videoStage = new StackPane(mediaView, videoPlaceholder);
         videoStage.setMinHeight(72);
         videoStage.setPrefHeight(72);
         videoStage.setMaxHeight(210);
+        videoStage.setMaxWidth(Double.MAX_VALUE);
         videoStage.setStyle(
-                "-fx-background-color: #0f172a;" +
-                "-fx-background-radius: 12px;"
+                "-fx-background-color: linear-gradient(to bottom right, #080e1d, #17243d);" +
+                "-fx-background-radius: 15px;" +
+                "-fx-border-color: #263753;" +
+                "-fx-border-radius: 15px;" +
+                "-fx-border-width: 1px;"
         );
 
         mediaView.setPreserveRatio(true);
+        mediaView.setSmooth(true);
         mediaView.fitWidthProperty().bind(videoStage.widthProperty().subtract(20));
         mediaView.fitHeightProperty().bind(videoStage.heightProperty().subtract(20));
         mediaView.setVisible(false);
 
         nowPlayingLabel.setWrapText(true);
-        nowPlayingLabel.setMaxHeight(42);
+        nowPlayingLabel.setMaxHeight(38);
         nowPlayingLabel.setStyle(
-                "-fx-font-size: 13px;" +
+                "-fx-font-size: 12px;" +
                 "-fx-font-weight: bold;" +
-                "-fx-text-fill: #172554;"
+                "-fx-text-fill: #172554;" +
+                "-fx-padding: 2px 2px 0 2px;"
         );
 
         playerTimeLabel.setStyle(
-                "-fx-font-size: 11px;" +
+                "-fx-font-family: Consolas;" +
+                "-fx-font-size: 10px;" +
+                "-fx-font-weight: bold;" +
                 "-fx-text-fill: #64748b;"
         );
 
         seekSlider.setMaxWidth(Double.MAX_VALUE);
         seekSlider.setDisable(true);
-        seekSlider.setStyle("-fx-accent: #ea580c;");
+        seekSlider.setStyle("-fx-accent: #f59e0b;");
         seekSlider.setOnMouseReleased(event -> seekToSelectedPosition());
 
-        volumeSlider.setPrefWidth(100);
+        volumeSlider.setPrefWidth(115);
         volumeSlider.setMinWidth(75);
         volumeSlider.setStyle("-fx-accent: #2563eb;");
         volumeSlider.valueProperty().addListener((obs, oldValue, newValue) -> {
@@ -1990,45 +2022,107 @@ public class Main extends Application {
             }
         });
 
-        playerPlayButton.setStyle(buttonBlue());
-        playerPlayButton.setOnAction(event -> togglePlayPause());
-
-        playerStopButton.setStyle(buttonGray());
-        playerStopButton.setOnAction(event -> stopMediaPlayback());
-
-        playerPreviousButton.setStyle(buttonLight());
+        // Comandos secundários compactos e botão principal em destaque.
+        playerPreviousButton.setText("⏮");
+        playerPreviousButton.setTooltip(new javafx.scene.control.Tooltip("Faixa anterior"));
+        playerPreviousButton.setMinSize(42, 40);
+        playerPreviousButton.setPrefSize(42, 40);
+        playerPreviousButton.setStyle(
+                "-fx-background-color: #edf2fa;" +
+                "-fx-text-fill: #334155;" +
+                "-fx-font-size: 16px;" +
+                "-fx-font-weight: bold;" +
+                "-fx-background-radius: 12px;" +
+                "-fx-cursor: hand;"
+        );
         playerPreviousButton.setOnAction(event -> playPreviousMedia());
 
-        playerNextButton.setStyle(buttonLight());
+        playerPlayButton.setText("▶  REPRODUZIR");
+        playerPlayButton.setMinHeight(42);
+        playerPlayButton.setPrefWidth(142);
+        playerPlayButton.setStyle(
+                "-fx-background-color: linear-gradient(to bottom right, #2563eb, #1d4ed8);" +
+                "-fx-text-fill: white;" +
+                "-fx-font-size: 11px;" +
+                "-fx-font-weight: bold;" +
+                "-fx-padding: 10px 15px;" +
+                "-fx-background-radius: 13px;" +
+                "-fx-effect: dropshadow(gaussian, rgba(37,99,235,0.22), 9, 0.12, 0, 3);" +
+                "-fx-cursor: hand;"
+        );
+        playerPlayButton.setOnAction(event -> togglePlayPause());
+
+        playerStopButton.setText("■");
+        playerStopButton.setTooltip(new javafx.scene.control.Tooltip("Parar reprodução"));
+        playerStopButton.setMinSize(42, 40);
+        playerStopButton.setPrefSize(42, 40);
+        playerStopButton.setStyle(
+                "-fx-background-color: #f1f5f9;" +
+                "-fx-text-fill: #64748b;" +
+                "-fx-font-size: 14px;" +
+                "-fx-font-weight: bold;" +
+                "-fx-background-radius: 12px;" +
+                "-fx-cursor: hand;"
+        );
+        playerStopButton.setOnAction(event -> stopMediaPlayback());
+
+        playerNextButton.setText("⏭");
+        playerNextButton.setTooltip(new javafx.scene.control.Tooltip("Próxima faixa"));
+        playerNextButton.setMinSize(42, 40);
+        playerNextButton.setPrefSize(42, 40);
+        playerNextButton.setStyle(
+                "-fx-background-color: #edf2fa;" +
+                "-fx-text-fill: #334155;" +
+                "-fx-font-size: 16px;" +
+                "-fx-font-weight: bold;" +
+                "-fx-background-radius: 12px;" +
+                "-fx-cursor: hand;"
+        );
         playerNextButton.setOnAction(event -> playNextMedia());
 
         HBox playbackButtons = new HBox(
-                6,
+                10,
                 playerPreviousButton,
                 playerPlayButton,
                 playerStopButton,
                 playerNextButton
         );
         playbackButtons.setAlignment(Pos.CENTER);
-        playbackButtons.setSpacing(6);
+        playbackButtons.setPadding(new Insets(1, 0, 1, 0));
 
         HBox timeline = new HBox(
-                8,
+                9,
                 seekSlider,
                 playerTimeLabel
         );
         timeline.setAlignment(Pos.CENTER_LEFT);
         HBox.setHgrow(seekSlider, Priority.ALWAYS);
 
-        HBox volumeRow = new HBox(
-                8,
-                new Label("🔊 Volume"),
-                volumeSlider
+        Label volumeIcon = new Label("🔊");
+        volumeIcon.setStyle("-fx-font-size: 13px;");
+
+        Label volumeText = new Label("VOLUME");
+        volumeText.setStyle(
+                "-fx-font-size: 9px;" +
+                "-fx-font-weight: bold;" +
+                "-fx-text-fill: #64748b;"
         );
+
+        HBox volumeLabel = new HBox(5, volumeIcon, volumeText);
+        volumeLabel.setAlignment(Pos.CENTER_LEFT);
+
+        HBox volumeRow = new HBox(volumeLabel, volumeSlider);
+        volumeRow.setSpacing(9);
         volumeRow.setAlignment(Pos.CENTER);
+        volumeRow.setPadding(new Insets(5, 10, 5, 10));
+        volumeRow.setStyle(
+                "-fx-background-color: #f1f5f9;" +
+                "-fx-background-radius: 10px;"
+        );
 
         VBox playerBox = new VBox(
-                8,
+                7,
+                playerHeader,
                 videoStage,
                 nowPlayingLabel,
                 playbackButtons,
@@ -2039,10 +2133,11 @@ public class Main extends Application {
         playerBox.setPrefWidth(470);
         playerBox.setPadding(new Insets(12));
         playerBox.setStyle(
-                "-fx-background-color: #f8fafc;" +
-                "-fx-background-radius: 14px;" +
+                "-fx-background-color: linear-gradient(to bottom, #ffffff, #f8fafc);" +
+                "-fx-background-radius: 16px;" +
                 "-fx-border-color: #e2e8f0;" +
-                "-fx-border-radius: 14px;"
+                "-fx-border-radius: 16px;" +
+                "-fx-effect: dropshadow(gaussian, rgba(15,23,42,0.08), 14, 0.10, 0, 3);"
         );
         HBox.setHgrow(playerBox, Priority.ALWAYS);
 
@@ -2182,8 +2277,8 @@ public class Main extends Application {
             videoStage.setMaxHeight(video ? 210 : 72);
 
             nowPlayingLabel.setText(
-                    (video ? "🎬 " : "♫ ") + selected.getFileName() +
-                    "  •  " + selected.getParent().getFileName()
+                    (video ? "🎬  " : "♫  ") + selected.getFileName() +
+                    "\\n" + selected.getParent().getFileName()
             );
 
             seekSlider.setValue(0);
