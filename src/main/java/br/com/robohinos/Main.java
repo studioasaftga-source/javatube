@@ -1327,7 +1327,7 @@ public class Main extends Application {
             cmd.add("mp4");
 
             cmd.add("--postprocessor-args");
-            cmd.add("VideoConvertor:-c:v libx264 -profile:v baseline -level:v 4.0 -pix_fmt yuv420p -preset veryfast -crf 23 -c:a aac -b:a 192k -movflags +faststart");
+            cmd.add("VideoConvertor:-c:v libx264 -profile:v baseline -pix_fmt yuv420p -preset veryfast -crf 23 -c:a aac -b:a 192k -movflags +faststart");
 
             append("🎬 Modo vídeo: convertendo para MP4 H.264/AAC compatível com o player.");
 
@@ -1357,10 +1357,17 @@ public class Main extends Application {
         );
 
         // =====================================================
-        // NÃO SOBRESCREVER
+        // SOBRESCRITA CONTROLADA
         // =====================================================
 
-        cmd.add("--no-overwrites");
+        if (videoDownloadMode) {
+            // Substitui um MP4 antigo para garantir que a nova versão
+            // convertida para H.264/AAC entre na biblioteca.
+            cmd.add("--force-overwrites");
+        } else {
+            // Mantém o comportamento seguro para os arquivos MP3.
+            cmd.add("--no-overwrites");
+        }
 
         // =====================================================
         // PASTA
