@@ -2121,7 +2121,7 @@ public class Main extends Application {
                 name.endsWith(".aiff");
     }
 
-    private     private void playSelectedMedia() {
+    private void playSelectedMedia() {
 
         Path selected = libraryList.getSelectionModel().getSelectedItem();
 
@@ -2292,13 +2292,6 @@ public class Main extends Application {
             alert(
                     "Não foi possível abrir o arquivo selecionado.\n\n" +
                     "Para vídeos, use MP4 com vídeo H.264/AVC e áudio AAC.\n\n" +
-                    ex.getMessage()
-            );
-        }
-    }
-
-       alert(
-                    "Não foi possível abrir o arquivo selecionado.\n\n" +
                     ex.getMessage()
             );
         }
