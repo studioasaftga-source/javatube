@@ -1144,6 +1144,10 @@ public class Main extends Application {
         // Diagnóstico: mostra detalhes quando o YouTube ou o formato falhar.
         cmd.add("--verbose");
 
+        // Evita falhas HTTP 403 que podem ocorrer quando o YouTube
+        // entrega URLs de mídia vinculadas a uma conexão IPv6.
+        cmd.add("--force-ipv4");
+
         // =====================================================
         // IDENTIFICAR LINK INDIVIDUAL OU PLAYLIST
         // /playlist?list=... baixa a playlist completa.
