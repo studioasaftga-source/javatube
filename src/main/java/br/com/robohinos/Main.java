@@ -6,17 +6,26 @@ import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.geometry.Rectangle2D;
 import javafx.scene.Scene;
+import javafx.scene.media.Media;
+import javafx.scene.media.MediaPlayer;
+import javafx.scene.media.MediaView;
+import javafx.util.Duration;
 import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
 import javafx.scene.control.ButtonType;
+import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
+import javafx.scene.control.ListCell;
+import javafx.scene.control.ListView;
 import javafx.scene.control.ProgressBar;
+import javafx.scene.control.Slider;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.control.TextArea;
 import javafx.scene.control.TitledPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
+import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import javafx.stage.DirectoryChooser;
 import javafx.stage.Screen;
@@ -33,13 +42,17 @@ import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
+import java.util.stream.Stream;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
+import javafx.collections.FXCollections;
+import javafx.collections.ObservableList;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -73,7 +86,50 @@ public class Main extends Application {
             new Button("➕  ADICIONAR À FILA");
 
     private final Button downloadButton =
-            new Button("🚀  BAIXAR MP3");
+            new Button("🚀  BAIXAR ÁUDIO MP3");
+
+    private final ComboBox<String> downloadFormatChoice = new ComboBox<>();
+
+    // Biblioteca e reprodução local
+    private final ObservableList<Path> libraryFiles =
+            FXCollections.observableArrayList();
+
+    private final ListView<Path> libraryList =
+            new ListView<>(libraryFiles);
+
+    private final Label libraryCountLabel =
+            new Label("0 arquivos na biblioteca");
+
+    private final Label nowPlayingLabel =
+            new Label("Selecione um arquivo para reproduzir.");
+
+    private final Label playerTimeLabel =
+            new Label("00:00 / 00:00");
+
+    private final Slider seekSlider =
+            new Slider(0, 100, 0);
+
+    private final Slider volumeSlider =
+            new Slider(0, 100, 70);
+
+    private final Button playerPlayButton =
+            new Button("▶  REPRODUZIR");
+
+    private final Button playerStopButton =
+            new Button("■  PARAR");
+
+    private final Button playerPreviousButton =
+            new Button("⏮  ANTERIOR");
+
+    private final Button playerNextButton =
+            new Button("⏭  PRÓXIMA");
+
+    private MediaPlayer mediaPlayer;
+    private MediaView mediaView;
+    private StackPane videoStage;
+    private Label videoPlaceholder;
+
+    private volatile boolean videoDownloadMode = false;
 
     private final Button stopButton =
             new Button("🛑  PARAR");
@@ -227,6 +283,34 @@ public class Main extends Application {
                 "-fx-border-radius: 12px;" +
                 "-fx-background-radius: 12px;"
         );
+
+        // FORMATO DE SAÍDA: MP3 OU MP4
+        downloadFormatChoice.getItems().setAll(
+                "Áudio MP3",
+                "Vídeo MP4"
+        );
+        downloadFormatChoice.setValue("Áudio MP3");
+        downloadFormatChoice.setPrefWidth(190);
+        downloadFormatChoice.setStyle(
+                "-fx-font-size: 13px;" +
+                "-fx-background-radius: 9px;"
+        );
+        downloadFormatChoice.valueProperty().addListener((obs, oldValue, newValue) -> {
+            boolean video = "Vídeo MP4".equals(newValue);
+            downloadButton.setText(
+                    video ? "🚀  BAIXAR VÍDEO MP4" : "🚀  BAIXAR ÁUDIO MP3"
+            );
+        });
+
+        Label formatLabel = new Label("FORMATO:");
+        formatLabel.setStyle(
+                "-fx-font-size: 13px;" +
+                "-fx-font-weight: bold;" +
+                "-fx-text-fill: #172554;"
+        );
+
+        HBox formatRow = new HBox(10, formatLabel, downloadFormatChoice);
+        formatRow.setAlignment(Pos.CENTER_LEFT);
 
         // =====================================================
         // BOTÕES
@@ -512,6 +596,7 @@ public class Main extends Application {
                         linksTitle,
                         links,
                         linkButtons,
+                        formatRow,
                         queueLabel,
                         folderBox,
                         actionButtons,
@@ -537,11 +622,23 @@ public class Main extends Application {
         // ROOT
         // =====================================================
 
+        Tab downloadTab = new Tab("⬇  Baixar", card);
+        downloadTab.setClosable(false);
+
+        Tab libraryTab = new Tab("♫  Biblioteca e player", createLibraryCard());
+        libraryTab.setClosable(false);
+
+        TabPane mainTabs = new TabPane(downloadTab, libraryTab);
+        mainTabs.setTabClosingPolicy(TabPane.TabClosingPolicy.UNAVAILABLE);
+        mainTabs.setMaxWidth(Double.MAX_VALUE);
+
+        VBox.setVgrow(mainTabs, Priority.ALWAYS);
+
         VBox root =
                 new VBox(
                         20,
                         header,
-                        card
+                        mainTabs
                 );
 
         root.setPadding(
@@ -611,6 +708,8 @@ public class Main extends Application {
         );
 
         stage.show();
+
+        refreshLibrary();
 
         append(
                 "🚀 JAVATUBE pronto para decolar."
@@ -929,8 +1028,12 @@ public class Main extends Application {
 
         stopping = false;
 
+        videoDownloadMode =
+                "Vídeo MP4".equals(downloadFormatChoice.getValue());
+
         downloading = true;
 
+        downloadFormatChoice.setDisable(true);
         downloadButton.setDisable(true);
 
         stopButton.setDisable(false);
@@ -1068,7 +1171,9 @@ public class Main extends Application {
             downloadButton.setDisable(false);
 
             stopButton.setDisable(true);
+            downloadFormatChoice.setDisable(false);
 
+            refreshLibrary();
             updateQueueLabel();
 
             if (stopping) {
@@ -1201,16 +1306,33 @@ public class Main extends Application {
         }
 
         // =====================================================
-        // ÁUDIO
+        // FORMATO DE SAÍDA
         // =====================================================
 
-        cmd.add("-x");
+        if (videoDownloadMode) {
 
-        cmd.add("--audio-format");
-        cmd.add("mp3");
+            // Seleciona vídeo MP4 e áudio M4A quando disponíveis.
+            // O FFmpeg combina os fluxos em um único arquivo MP4.
+            cmd.add("-f");
+            cmd.add("bv*[ext=mp4]+ba[ext=m4a]/b[ext=mp4]/bv*+ba/b");
 
-        cmd.add("--audio-quality");
-        cmd.add("320K");
+            cmd.add("--merge-output-format");
+            cmd.add("mp4");
+
+            append("🎬 Modo vídeo: salvando em MP4.");
+
+        } else {
+
+            cmd.add("-x");
+
+            cmd.add("--audio-format");
+            cmd.add("mp3");
+
+            cmd.add("--audio-quality");
+            cmd.add("320K");
+
+            append("🎵 Modo áudio: salvando em MP3.");
+        }
 
         // =====================================================
         // FFMPEG
@@ -1715,7 +1837,433 @@ public class Main extends Application {
                     "📁 Pasta alterada para: " +
                     outputDir.toAbsolutePath()
             );
+
+            refreshLibrary();
         }
+    }
+
+
+    // =========================================================
+    // BIBLIOTECA LOCAL E PLAYER
+    // =========================================================
+
+    private VBox createLibraryCard() {
+
+        Label title = new Label("MINHA BIBLIOTECA");
+        title.setStyle(
+                "-fx-font-size: 18px;" +
+                "-fx-font-weight: bold;" +
+                "-fx-text-fill: #172554;"
+        );
+
+        Label description = new Label(
+                "Arquivos de áudio e vídeo encontrados na pasta de destino."
+        );
+        description.setStyle("-fx-text-fill: #64748b; -fx-font-size: 12px;");
+
+        libraryCountLabel.setStyle(
+                "-fx-font-weight: bold;" +
+                "-fx-text-fill: #334155;"
+        );
+
+        libraryList.setPlaceholder(
+                new Label("Nenhum MP3 ou MP4 encontrado. Baixe um arquivo ou atualize a biblioteca.")
+        );
+        libraryList.setPrefHeight(220);
+        libraryList.setMinHeight(150);
+        libraryList.setStyle(
+                "-fx-background-color: #f8fafc;" +
+                "-fx-control-inner-background: #f8fafc;" +
+                "-fx-border-color: #dbe4f0;" +
+                "-fx-border-radius: 10px;" +
+                "-fx-background-radius: 10px;"
+        );
+
+        libraryList.setCellFactory(list -> new ListCell<>() {
+            @Override
+            protected void updateItem(Path item, boolean empty) {
+                super.updateItem(item, empty);
+
+                if (empty || item == null) {
+                    setText(null);
+                    setGraphic(null);
+                    return;
+                }
+
+                String artistFolder = item.getParent() == null
+                        ? ""
+                        : item.getParent().getFileName().toString();
+
+                String icon = isVideoFile(item) ? "🎬" : "♫";
+                setText(icon + "  " + item.getFileName() + "\n" + artistFolder);
+                setWrapText(true);
+                setPrefHeight(54);
+                setStyle("-fx-padding: 6px 10px;");
+            }
+        });
+
+        libraryList.setOnMouseClicked(event -> {
+            if (event.getClickCount() == 2) {
+                playSelectedMedia();
+            }
+        });
+
+        Button refreshButton = new Button("↻  ATUALIZAR");
+        refreshButton.setStyle(buttonBlue());
+        refreshButton.setOnAction(event -> refreshLibrary());
+
+        Button openLibraryFolderButton = new Button("📁  ABRIR PASTA");
+        openLibraryFolderButton.setStyle(buttonLight());
+        openLibraryFolderButton.setOnAction(event -> openOutputFolder());
+
+        HBox libraryActions = new HBox(10, refreshButton, openLibraryFolderButton);
+        libraryActions.setAlignment(Pos.CENTER_LEFT);
+
+        videoViewPlaceholderSetup();
+
+        videoStage = new StackPane(mediaView, videoPlaceholder);
+        videoStage.setMinHeight(160);
+        videoStage.setPrefHeight(300);
+        videoStage.setStyle(
+                "-fx-background-color: #0f172a;" +
+                "-fx-background-radius: 14px;"
+        );
+
+        mediaView.setPreserveRatio(true);
+        mediaView.fitWidthProperty().bind(videoStage.widthProperty().subtract(24));
+        mediaView.fitHeightProperty().bind(videoStage.heightProperty().subtract(24));
+        mediaView.setVisible(false);
+
+        nowPlayingLabel.setStyle(
+                "-fx-font-size: 14px;" +
+                "-fx-font-weight: bold;" +
+                "-fx-text-fill: #172554;"
+        );
+
+        playerTimeLabel.setStyle(
+                "-fx-font-size: 11px;" +
+                "-fx-text-fill: #64748b;"
+        );
+
+        seekSlider.setMaxWidth(Double.MAX_VALUE);
+        seekSlider.setDisable(true);
+        seekSlider.setStyle("-fx-accent: #ea580c;");
+        seekSlider.setOnMouseReleased(event -> seekToSelectedPosition());
+
+        volumeSlider.setPrefWidth(105);
+        volumeSlider.setMinWidth(75);
+        volumeSlider.setStyle("-fx-accent: #2563eb;");
+        volumeSlider.valueProperty().addListener((obs, oldValue, newValue) -> {
+            if (mediaPlayer != null) {
+                mediaPlayer.setVolume(newValue.doubleValue() / 100.0);
+            }
+        });
+
+        playerPlayButton.setStyle(buttonBlue());
+        playerPlayButton.setOnAction(event -> togglePlayPause());
+
+        playerStopButton.setStyle(buttonGray());
+        playerStopButton.setOnAction(event -> stopMediaPlayback());
+
+        playerPreviousButton.setStyle(buttonLight());
+        playerPreviousButton.setOnAction(event -> playPreviousMedia());
+
+        playerNextButton.setStyle(buttonLight());
+        playerNextButton.setOnAction(event -> playNextMedia());
+
+        HBox playbackButtons = new HBox(
+                8,
+                playerPreviousButton,
+                playerPlayButton,
+                playerStopButton,
+                playerNextButton
+        );
+        playbackButtons.setAlignment(Pos.CENTER_LEFT);
+
+        HBox timeline = new HBox(
+                10,
+                seekSlider,
+                playerTimeLabel
+        );
+        timeline.setAlignment(Pos.CENTER_LEFT);
+        HBox.setHgrow(seekSlider, Priority.ALWAYS);
+
+        HBox volumeRow = new HBox(
+                8,
+                new Label("🔊 Volume"),
+                volumeSlider
+        );
+        volumeRow.setAlignment(Pos.CENTER_LEFT);
+
+        VBox playerBox = new VBox(
+                10,
+                videoStage,
+                nowPlayingLabel,
+                playbackButtons,
+                timeline,
+                volumeRow
+        );
+        playerBox.setPadding(new Insets(14));
+        playerBox.setStyle(
+                "-fx-background-color: #f8fafc;" +
+                "-fx-background-radius: 14px;" +
+                "-fx-border-color: #e2e8f0;" +
+                "-fx-border-radius: 14px;"
+        );
+
+        VBox card = new VBox(
+                12,
+                title,
+                description,
+                libraryCountLabel,
+                libraryList,
+                libraryActions,
+                playerBox
+        );
+        card.setPadding(new Insets(22));
+        card.setStyle(
+                "-fx-background-color: #ffffff;" +
+                "-fx-background-radius: 20px;" +
+                "-fx-border-color: rgba(148,163,184,0.22);" +
+                "-fx-border-radius: 20px;"
+        );
+
+        return card;
+    }
+
+    private void videoViewPlaceholderSetup() {
+        mediaView = new MediaView();
+        mediaView.setPreserveRatio(true);
+
+        videoPlaceholder = new Label("JAVATUBE PLAYER\nSelecione uma música ou vídeo da biblioteca.");
+        videoPlaceholder.setStyle(
+                "-fx-text-fill: #cbd5e1;" +
+                "-fx-font-size: 16px;" +
+                "-fx-font-weight: bold;" +
+                "-fx-text-alignment: center;" +
+                "-fx-alignment: center;"
+        );
+        videoPlaceholder.setWrapText(true);
+    }
+
+    private void refreshLibrary() {
+
+        List<Path> foundFiles = new ArrayList<>();
+
+        try {
+            if (Files.isDirectory(outputDir)) {
+                try (Stream<Path> walk = Files.walk(outputDir)) {
+                    walk.filter(Files::isRegularFile)
+                            .filter(this::isSupportedMediaFile)
+                            .forEach(foundFiles::add);
+                }
+            }
+        } catch (IOException ex) {
+            append("⚠ Não foi possível atualizar a biblioteca: " + ex.getMessage());
+        }
+
+        foundFiles.sort(
+                Comparator.comparing(
+                        path -> path.getFileName().toString().toLowerCase(Locale.ROOT)
+                )
+        );
+
+        Platform.runLater(() -> {
+            Path selected = libraryList.getSelectionModel().getSelectedItem();
+            libraryFiles.setAll(foundFiles);
+
+            if (selected != null && libraryFiles.contains(selected)) {
+                libraryList.getSelectionModel().select(selected);
+            }
+
+            libraryCountLabel.setText(
+                    libraryFiles.size() + " arquivo(s) na biblioteca"
+            );
+        });
+    }
+
+    private boolean isSupportedMediaFile(Path file) {
+        String name = file.getFileName().toString().toLowerCase(Locale.ROOT);
+        return name.endsWith(".mp3") ||
+                name.endsWith(".mp4") ||
+                name.endsWith(".m4a") ||
+                name.endsWith(".aac") ||
+                name.endsWith(".wav") ||
+                name.endsWith(".aif") ||
+                name.endsWith(".aiff");
+    }
+
+    private boolean isVideoFile(Path file) {
+        String name = file.getFileName().toString().toLowerCase(Locale.ROOT);
+        return name.endsWith(".mp4");
+    }
+
+    private void playSelectedMedia() {
+
+        Path selected = libraryList.getSelectionModel().getSelectedItem();
+
+        if (selected == null) {
+            alert("Selecione um arquivo na biblioteca para reproduzir.");
+            return;
+        }
+
+        if (!Files.isRegularFile(selected)) {
+            alert("O arquivo selecionado não foi encontrado.");
+            refreshLibrary();
+            return;
+        }
+
+        try {
+            if (mediaPlayer != null) {
+                mediaPlayer.stop();
+                mediaPlayer.dispose();
+                mediaPlayer = null;
+            }
+
+            Media media = new Media(selected.toUri().toString());
+            MediaPlayer newPlayer = new MediaPlayer(media);
+            mediaPlayer = newPlayer;
+            mediaView.setMediaPlayer(newPlayer);
+
+            boolean video = isVideoFile(selected);
+            mediaView.setVisible(video);
+            videoPlaceholder.setVisible(!video);
+            videoPlaceholder.setText(
+                    video
+                            ? ""
+                            : "♫\nREPRODUZINDO ÁUDIO"
+            );
+
+            nowPlayingLabel.setText(
+                    "▶ " + selected.getFileName() +
+                    "  •  " + selected.getParent().getFileName()
+            );
+
+            seekSlider.setValue(0);
+            seekSlider.setDisable(true);
+            playerTimeLabel.setText("00:00 / 00:00");
+            playerPlayButton.setText("⏸  PAUSAR");
+
+            newPlayer.setVolume(volumeSlider.getValue() / 100.0);
+
+            newPlayer.setOnReady(() -> {
+                Duration total = newPlayer.getTotalDuration();
+                seekSlider.setMax(
+                        total == null || total.isUnknown()
+                                ? 0
+                                : Math.max(1, total.toMillis())
+                );
+                seekSlider.setDisable(total == null || total.isUnknown());
+                playerTimeLabel.setText(
+                        formatMediaTime(Duration.ZERO) + " / " + formatMediaTime(total)
+                );
+                newPlayer.play();
+            });
+
+            newPlayer.currentTimeProperty().addListener((obs, oldTime, newTime) -> {
+                Duration total = newPlayer.getTotalDuration();
+                if (!seekSlider.isValueChanging() && total != null && !total.isUnknown()) {
+                    seekSlider.setValue(newTime.toMillis());
+                }
+                playerTimeLabel.setText(
+                        formatMediaTime(newTime) + " / " + formatMediaTime(total)
+                );
+            });
+
+            newPlayer.setOnEndOfMedia(this::playNextMedia);
+
+            newPlayer.setOnError(() -> {
+                String message = newPlayer.getError() == null
+                        ? "Formato ou codec não compatível."
+                        : newPlayer.getError().getMessage();
+
+                append("❌ Erro ao reproduzir " + selected.getFileName() + ": " + message);
+                alert(
+                        "Não foi possível reproduzir este arquivo.\n\n" +
+                        "Verifique se ele usa um formato compatível com o player.\n" +
+                        message
+                );
+                playerPlayButton.setText("▶  REPRODUZIR");
+            });
+
+        } catch (Exception ex) {
+            append("❌ Falha ao abrir mídia: " + ex.getMessage());
+            alert(
+                    "Não foi possível abrir o arquivo selecionado.\n\n" +
+                    ex.getMessage()
+            );
+        }
+    }
+
+    private void togglePlayPause() {
+        if (mediaPlayer == null) {
+            playSelectedMedia();
+            return;
+        }
+
+        if (mediaPlayer.getStatus() == MediaPlayer.Status.PLAYING) {
+            mediaPlayer.pause();
+            playerPlayButton.setText("▶  CONTINUAR");
+        } else {
+            mediaPlayer.play();
+            playerPlayButton.setText("⏸  PAUSAR");
+        }
+    }
+
+    private void stopMediaPlayback() {
+        if (mediaPlayer != null) {
+            mediaPlayer.stop();
+            mediaPlayer.seek(Duration.ZERO);
+            playerPlayButton.setText("▶  REPRODUZIR");
+            seekSlider.setValue(0);
+        }
+    }
+
+    private void seekToSelectedPosition() {
+        if (mediaPlayer != null && !seekSlider.isDisabled()) {
+            mediaPlayer.seek(Duration.millis(seekSlider.getValue()));
+        }
+    }
+
+    private void playNextMedia() {
+        int index = libraryList.getSelectionModel().getSelectedIndex();
+        if (index >= 0 && index + 1 < libraryFiles.size()) {
+            libraryList.getSelectionModel().select(index + 1);
+            playSelectedMedia();
+        } else {
+            stopMediaPlayback();
+        }
+    }
+
+    private void playPreviousMedia() {
+        if (mediaPlayer != null &&
+                mediaPlayer.getCurrentTime() != null &&
+                mediaPlayer.getCurrentTime().toSeconds() > 3) {
+            mediaPlayer.seek(Duration.ZERO);
+            return;
+        }
+
+        int index = libraryList.getSelectionModel().getSelectedIndex();
+        if (index > 0) {
+            libraryList.getSelectionModel().select(index - 1);
+            playSelectedMedia();
+        }
+    }
+
+    private String formatMediaTime(Duration duration) {
+        if (duration == null || duration.isUnknown() || duration.isIndefinite()) {
+            return "00:00";
+        }
+
+        long totalSeconds = Math.max(0, (long) duration.toSeconds());
+        long hours = totalSeconds / 3600;
+        long minutes = (totalSeconds % 3600) / 60;
+        long seconds = totalSeconds % 60;
+
+        if (hours > 0) {
+            return String.format(Locale.ROOT, "%02d:%02d:%02d", hours, minutes, seconds);
+        }
+        return String.format(Locale.ROOT, "%02d:%02d", minutes, seconds);
     }
 
     // =========================================================
@@ -1976,6 +2524,11 @@ public class Main extends Application {
 
             } catch (Exception ignored) {
             }
+        }
+
+        if (mediaPlayer != null) {
+            mediaPlayer.stop();
+            mediaPlayer.dispose();
         }
 
         executor.shutdownNow();
