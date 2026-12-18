@@ -2121,6 +2121,11 @@ public class Main extends Application {
                 name.endsWith(".aiff");
     }
 
+    private boolean isVideoFile(Path file) {
+        String name = file.getFileName().toString().toLowerCase(Locale.ROOT);
+        return name.endsWith(".mp4");
+    }
+
     private void playSelectedMedia() {
 
         Path selected = libraryList.getSelectionModel().getSelectedItem();
