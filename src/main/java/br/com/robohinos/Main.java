@@ -4,18 +4,22 @@ import javafx.application.Application;
 import javafx.application.Platform;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
+import javafx.geometry.Rectangle2D;
 import javafx.scene.Scene;
 import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
 import javafx.scene.control.ButtonType;
 import javafx.scene.control.Label;
 import javafx.scene.control.ProgressBar;
+import javafx.scene.control.ScrollPane;
 import javafx.scene.control.TextArea;
 import javafx.scene.control.TitledPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
+import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 import javafx.stage.DirectoryChooser;
+import javafx.stage.Screen;
 import javafx.stage.Stage;
 
 import java.io.BufferedReader;
@@ -133,12 +137,6 @@ public class Main extends Application {
     public void start(Stage stage) {
 
         stage.setTitle("JAVATUBE");
-
-        stage.setWidth(1040);
-        stage.setHeight(800);
-
-        stage.setMinWidth(900);
-        stage.setMinHeight(680);
 
         // =====================================================
         // CABEÇALHO
@@ -559,18 +557,58 @@ public class Main extends Application {
                 Priority.ALWAYS
         );
 
+        // Mantém todo o conteúdo acessível em telas menores.
+        // Se a altura disponível for insuficiente, a tela terá rolagem vertical.
+        root.setMinHeight(Region.USE_PREF_SIZE);
+
+        ScrollPane scrollPane = new ScrollPane(root);
+        scrollPane.setFitToWidth(true);
+        scrollPane.setFitToHeight(true);
+        scrollPane.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
+        scrollPane.setVbarPolicy(ScrollPane.ScrollBarPolicy.AS_NEEDED);
+        scrollPane.setPannable(true);
+        scrollPane.setStyle(
+                "-fx-background: transparent;" +
+                "-fx-background-color: transparent;"
+        );
+
         // =====================================================
-        // CENA
+        // CENA ADAPTÁVEL AO MONITOR
         // =====================================================
 
-        Scene scene =
-                new Scene(
-                        root,
-                        1040,
-                        800
-                );
+        Rectangle2D areaUtil = Screen.getPrimary().getVisualBounds();
+
+        // Reserva uma margem para a barra de tarefas e as bordas da janela.
+        double larguraDisponivel = Math.max(480, areaUtil.getWidth() - 48);
+        double alturaDisponivel = Math.max(420, areaUtil.getHeight() - 48);
+
+        double larguraJanela = Math.min(1040, larguraDisponivel);
+        double alturaJanela = Math.min(800, alturaDisponivel);
+
+        Scene scene = new Scene(
+                scrollPane,
+                Math.max(440, larguraJanela - 24),
+                Math.max(380, alturaJanela - 48)
+        );
 
         stage.setScene(scene);
+
+        // Os limites mínimos também acompanham o tamanho do monitor.
+        stage.setMinWidth(Math.min(760, larguraJanela));
+        stage.setMinHeight(Math.min(560, alturaJanela));
+
+        stage.setWidth(larguraJanela);
+        stage.setHeight(alturaJanela);
+
+        // Centraliza a janela dentro da área visível, sem cobrir a barra de tarefas.
+        stage.setX(
+                areaUtil.getMinX() +
+                (areaUtil.getWidth() - larguraJanela) / 2
+        );
+        stage.setY(
+                areaUtil.getMinY() +
+                (areaUtil.getHeight() - alturaJanela) / 2
+        );
 
         stage.show();
 
