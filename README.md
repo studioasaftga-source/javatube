@@ -1,6 +1,6 @@
-# Robô de Hinos — Java + JavaFX
+# JAVATUBE — Java + JavaFX
 
-Aplicativo desktop para baixar o áudio de vídeos do YouTube e salvar em MP3.
+Aplicativo desktop para baixar e organizar áudio em MP3 a partir de links de vídeos ou playlists compatíveis.
 
 ## Requisitos
 
